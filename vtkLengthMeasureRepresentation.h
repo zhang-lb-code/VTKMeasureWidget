@@ -14,10 +14,13 @@ class vtkViewport;
  * Reuses vtkDistanceRepresentation2D's axis, ticks, distance label and two point handles.
  * Adds:
  *  - line segment (NearLine) hit testing;
- *  - hover highlighting (endpoints / line turn yellow).
+ *  - hover highlighting (endpoints / line turn yellow);
+ *  - selected-line color;
+ *  - automatic mm/cm label display for cm-based measurements.
  *
  * Endpoint world coordinates are computed by the point placer configured by
  * the widget (slice plane for image viewers, focal plane for generic 3D).
+ * World coordinates remain authoritative across camera pan/zoom/flip/rotate.
  */
 class vtkLengthMeasureRepresentation : public vtkDistanceRepresentation2D
 {

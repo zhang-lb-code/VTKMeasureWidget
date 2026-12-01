@@ -24,7 +24,10 @@ class vtkRenderer;
  *    release -> finish one measurement;
  *  - hover over an endpoint or the line -> highlighted;
  *  - press and drag an endpoint -> adjust it;
- *    press and drag the line -> translate the whole line.
+ *    press and drag the line -> translate the whole line;
+ *  - click an existing line -> select it (red when not hovered).
+ *
+ * Measurements stay synchronized with camera pan/zoom/flip/rotate.
  *
  * Usage is the same as a regular VTK widget:
  *   widget->SetInteractor(iren);
@@ -101,7 +104,9 @@ protected:
   void ApplyHover(int x, int y);
   void ApplySelectionColors();
   void Notify(int index);
+  int GetRepresentationIndex(vtkLengthMeasureRepresentation* rep) const;
   vtkRenderer* GetMeasurementRenderer() const;
+  void RenderCurrentWindow();
 
   enum
   {

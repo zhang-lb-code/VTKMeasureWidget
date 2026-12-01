@@ -353,10 +353,7 @@ int vtkLengthMeasureWidget::AddMeasurement(const double p1[3], const double p2[3
   if (index >= 0)
   {
     this->Notify(index);
-    if (renderer->GetRenderWindow())
-    {
-      renderer->GetRenderWindow()->Render();
-    }
+    this->RenderCurrentWindow();
   }
   return index;
 }
@@ -367,23 +364,12 @@ void vtkLengthMeasureWidget::ClearMeasurements()
   {
     this->RemoveLine(static_cast<int>(this->Representations.size()) - 1);
   }
-  vtkRenderer* renderer = this->GetMeasurementRenderer();
-  if (renderer && renderer->GetRenderWindow())
-  {
-    renderer->GetRenderWindow()->Render();
-  }
+  this->RenderCurrentWindow();
 }
 
 int vtkLengthMeasureWidget::GetSelectedMeasurement() const
 {
-  for (std::size_t i = 0; i < this->Representations.size(); ++i)
-  {
-    if (this->Representations[i].GetPointer() == this->SelectedRepresentation.GetPointer())
-    {
-      return static_cast<int>(i);
-    }
-  }
-  return -1;
+  return this->GetRepresentationIndex(this->SelectedRepresentation);
 }
 
 void vtkLengthMeasureWidget::SetSelectedMeasurement(int index)
@@ -397,11 +383,7 @@ void vtkLengthMeasureWidget::SetSelectedMeasurement(int index)
     this->SelectedRepresentation = this->Representations[static_cast<std::size_t>(index)];
   }
   this->ApplySelectionColors();
-  vtkRenderer* renderer = this->GetMeasurementRenderer();
-  if (renderer && renderer->GetRenderWindow())
-  {
-    renderer->GetRenderWindow()->Render();
-  }
+  this->RenderCurrentWindow();
 }
 
 bool vtkLengthMeasureWidget::DeleteSelectedMeasurement()
@@ -413,11 +395,7 @@ bool vtkLengthMeasureWidget::DeleteSelectedMeasurement()
   }
   this->RemoveLine(index);
   this->ApplySelectionColors();
-  vtkRenderer* renderer = this->GetMeasurementRenderer();
-  if (renderer && renderer->GetRenderWindow())
-  {
-    renderer->GetRenderWindow()->Render();
-  }
+  this->RenderCurrentWindow();
   return true;
 }
 
@@ -436,11 +414,7 @@ void vtkLengthMeasureWidget::ClearSelection()
   }
   this->SelectedRepresentation = nullptr;
   this->ApplySelectionColors();
-  vtkRenderer* renderer = this->GetMeasurementRenderer();
-  if (renderer && renderer->GetRenderWindow())
-  {
-    renderer->GetRenderWindow()->Render();
-  }
+  this->RenderCurrentWindow();
 }
 
 void vtkLengthMeasureWidget::SetDistanceChangedCallback(DistanceChangedCallback callback)
@@ -453,6 +427,32 @@ vtkRenderer* vtkLengthMeasureWidget::GetMeasurementRenderer() const
   // After SetEnabled(0), vtkAbstractWidget clears CurrentRenderer. Measurement
   // props may still be displayed, so use SavedRenderer for cleanup/rendering.
   return this->CurrentRenderer ? this->CurrentRenderer : this->SavedRenderer.GetPointer();
+}
+
+void vtkLengthMeasureWidget::RenderCurrentWindow()
+{
+  vtkRenderer* renderer = this->GetMeasurementRenderer();
+  if (renderer && renderer->GetRenderWindow())
+  {
+    renderer->GetRenderWindow()->Render();
+  }
+}
+
+int vtkLengthMeasureWidget::GetRepresentationIndex(
+  vtkLengthMeasureRepresentation* rep) const
+{
+  if (!rep)
+  {
+    return -1;
+  }
+  for (std::size_t i = 0; i < this->Representations.size(); ++i)
+  {
+    if (this->Representations[i].GetPointer() == rep)
+    {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
 }
 
 void vtkLengthMeasureWidget::ReleaseCameraObserver()
@@ -554,12 +554,7 @@ void vtkLengthMeasureWidget::SyncToCamera()
 
   this->UpdateCameraObserver();
   this->SyncAllRepresentationsToCamera();
-
-  vtkRenderer* renderer = this->GetMeasurementRenderer();
-  if (renderer && renderer->GetRenderWindow())
-  {
-    renderer->GetRenderWindow()->Render();
-  }
+  this->RenderCurrentWindow();
 
   this->SyncingToCamera = false;
 }
@@ -680,12 +675,7 @@ void vtkLengthMeasureWidget::SetEnabled(int enabling)
 
     // Keep the drawn lines visible; only stop responding to interaction.
     this->Superclass::SetEnabled(enabling);
-
-    vtkRenderer* renderer = this->GetMeasurementRenderer();
-    if (renderer && renderer->GetRenderWindow())
-    {
-      renderer->GetRenderWindow()->Render();
-    }
+    this->RenderCurrentWindow();
   }
 }
 
@@ -803,14 +793,7 @@ void vtkLengthMeasureWidget::MoveAction(vtkAbstractWidget* w)
     self->SyncHandlesFromWorld(rep);
     rep->BuildRepresentation();
 
-    for (std::size_t i = 0; i < self->Representations.size(); ++i)
-    {
-      if (self->Representations[i].GetPointer() == rep)
-      {
-        self->Notify(static_cast<int>(i));
-        break;
-      }
-    }
+    self->Notify(self->GetRepresentationIndex(rep));
     self->EventCallbackCommand->SetAbortFlag(1);
   }
   else
@@ -842,28 +825,15 @@ void vtkLengthMeasureWidget::EndSelectAction(vtkAbstractWidget* w)
     rep->GetPoint2DisplayPosition(p2);
     const double dx = p2[0] - p1[0];
     const double dy = p2[1] - p1[1];
+    const int index = self->GetRepresentationIndex(rep);
     if (dx * dx + dy * dy < 16.0)
     {
       // Too short: discard this measurement.
-      for (std::size_t i = 0; i < self->Representations.size(); ++i)
-      {
-        if (self->Representations[i].GetPointer() == rep)
-        {
-          self->RemoveLine(static_cast<int>(i));
-          break;
-        }
-      }
+      self->RemoveLine(index);
     }
     else
     {
-      for (std::size_t i = 0; i < self->Representations.size(); ++i)
-      {
-        if (self->Representations[i].GetPointer() == rep)
-        {
-          self->Notify(static_cast<int>(i));
-          break;
-        }
-      }
+      self->Notify(index);
     }
   }
 
