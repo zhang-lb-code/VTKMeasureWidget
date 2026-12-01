@@ -30,6 +30,10 @@ add_executable(LengthMeasureDemo
   vtkLengthMeasureWidget.h
   vtkLengthMeasureRepresentation.cpp
   vtkLengthMeasureRepresentation.h
+  vtkAngleMeasureWidget.cpp
+  vtkAngleMeasureWidget.h
+  vtkAngleMeasureRepresentation.cpp
+  vtkAngleMeasureRepresentation.h
 )
 
 target_link_libraries(LengthMeasureDemo PRIVATE Qt5::Widgets ${VTK_LIBRARIES})

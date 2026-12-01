@@ -1,4 +1,5 @@
-﻿#include "vtkLengthMeasureWidget.h"
+﻿#include "vtkAngleMeasureWidget.h"
+#include "vtkLengthMeasureWidget.h"
 
 #include <QApplication>
 #include <QMainWindow>
@@ -58,46 +59,93 @@ public:
     this->ImageViewer->Render();
     renderer->ResetCamera();
 
-    // One measurement widget manages all the lines. Usage like a normal widget.
+    // Length measurement widget: manages all length lines.
     this->Measure = vtkSmartPointer<vtkLengthMeasureWidget>::New();
     this->Measure->SetInteractor(renderWindow->GetInteractor());
     this->Measure->SetCurrentRenderer(renderer);
     this->Measure->SetUnitName("px");
     this->Measure->SetUnitScale(1.0);
     this->Measure->SetDistanceChangedCallback([](int index, double worldDistance, double shownDistance) {
-      std::cout << "[" << index << "] length: " << shownDistance << " px" << std::endl;
+      std::cout << "[length " << index << "] world=" << worldDistance
+                << ", shown=" << shownDistance << " px" << std::endl;
+    });
+
+    // Angle measurement widget: press P1 -> drag Center -> release -> move P2 -> press to finish.
+    this->AngleMeasure = vtkSmartPointer<vtkAngleMeasureWidget>::New();
+    this->AngleMeasure->SetInteractor(renderWindow->GetInteractor());
+    this->AngleMeasure->SetCurrentRenderer(renderer);
+    this->AngleMeasure->SetAngleChangedCallback([](int index, double angleDeg) {
+      std::cout << "[angle " << index << "] " << angleDeg << " deg" << std::endl;
     });
 
     QToolBar* toolbar = this->addToolBar("Interaction Mode");
     this->NormalButton = new QPushButton("Normal Interaction", this);
     this->MeasureButton = new QPushButton("Length Measurement", this);
+    this->AngleButton = new QPushButton("Angle Measurement", this);
+    this->DeleteSelectedButton = new QPushButton("Delete Selected", this);
     this->NormalButton->setCheckable(true);
     this->MeasureButton->setCheckable(true);
+    this->AngleButton->setCheckable(true);
     toolbar->addWidget(this->NormalButton);
     toolbar->addWidget(this->MeasureButton);
+    toolbar->addWidget(this->AngleButton);
+    toolbar->addSeparator();
+    toolbar->addWidget(this->DeleteSelectedButton);
 
     QObject::connect(this->NormalButton, &QPushButton::clicked, this,
-      [this]() { this->SetMode(false); });
+      [this]() { this->SetMode(InteractionMode::Normal); });
     QObject::connect(this->MeasureButton, &QPushButton::clicked, this,
-      [this]() { this->SetMode(true); });
+      [this]() { this->SetMode(InteractionMode::Length); });
+    QObject::connect(this->AngleButton, &QPushButton::clicked, this,
+      [this]() { this->SetMode(InteractionMode::Angle); });
+    QObject::connect(this->DeleteSelectedButton, &QPushButton::clicked, this,
+      [this]() {
+        bool removed = false;
+        if (this->Measure)
+        {
+          removed = this->Measure->DeleteSelectedMeasurement() || removed;
+        }
+        if (this->AngleMeasure)
+        {
+          removed = this->AngleMeasure->DeleteSelectedMeasurement() || removed;
+        }
+        if (removed)
+        {
+          this->ImageViewer->Render();
+        }
+      });
 
-    this->SetMode(false);
+    this->SetMode(InteractionMode::Normal);
   }
 
 private:
-  void SetMode(bool measuring)
+  enum class InteractionMode
   {
-    this->Measure->SetEnabled(measuring ? 1 : 0);
-    this->NormalButton->setChecked(!measuring);
-    this->MeasureButton->setChecked(measuring);
+    Normal,
+    Length,
+    Angle
+  };
+
+  void SetMode(InteractionMode mode)
+  {
+    this->Measure->SetEnabled(mode == InteractionMode::Length ? 1 : 0);
+    this->AngleMeasure->SetEnabled(mode == InteractionMode::Angle ? 1 : 0);
+
+    this->NormalButton->setChecked(mode == InteractionMode::Normal);
+    this->MeasureButton->setChecked(mode == InteractionMode::Length);
+    this->AngleButton->setChecked(mode == InteractionMode::Angle);
+
     this->ImageViewer->Render();
   }
 
   QVTKOpenGLNativeWidget* VtkWidget = nullptr;
   QPushButton* NormalButton = nullptr;
   QPushButton* MeasureButton = nullptr;
+  QPushButton* AngleButton = nullptr;
+  QPushButton* DeleteSelectedButton = nullptr;
   vtkSmartPointer<vtkImageViewer2> ImageViewer;
   vtkSmartPointer<vtkLengthMeasureWidget> Measure;
+  vtkSmartPointer<vtkAngleMeasureWidget> AngleMeasure;
 };
 } // namespace
 
