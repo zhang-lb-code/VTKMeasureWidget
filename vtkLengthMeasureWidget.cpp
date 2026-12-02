@@ -6,6 +6,7 @@
 #include <vtkCallbackCommand.h>
 #include <vtkCamera.h>
 #include <vtkCommand.h>
+#include <vtkCursor2D.h>
 #include <vtkDistanceRepresentation.h>
 #include <vtkFocalPlanePointPlacer.h>
 #include <vtkImageActor.h>
@@ -30,6 +31,27 @@
 
 namespace
 {
+void ApplyTouchHandleStyle(vtkPointHandleRepresentation2D* handle)
+{
+  if (!handle)
+  {
+    return;
+  }
+
+  // Larger visible cross and larger pick tolerance for touch screens.
+  vtkNew<vtkCursor2D> cursor;
+  cursor->AllOff();
+  cursor->AxesOn();
+  cursor->PointOn();
+  cursor->SetModelBounds(-12.0, 12.0, -12.0, 12.0, 0.0, 0.0);
+  cursor->SetRadius(1.0);
+  cursor->Update();
+  handle->SetCursorShape(cursor->GetOutput());
+  handle->SetTolerance(24);
+  handle->GetProperty()->SetLineWidth(3.0);
+  handle->GetSelectedProperty()->SetLineWidth(3.0);
+}
+
 // Look up the first vtkImageActor in the renderer so the caller does not have
 // to pass it explicitly.
 vtkImageActor* FindImageActor(vtkRenderer* renderer)
@@ -163,12 +185,14 @@ void vtkLengthMeasureWidget::ConfigureRepresentation(vtkLengthMeasureRepresentat
   if (h1)
   {
     h1->SetPointPlacer(placer);
+    ApplyTouchHandleStyle(h1);
     h1->GetProperty()->SetColor(this->EndpointColor);
     h1->GetSelectedProperty()->SetColor(this->HighlightColor);
   }
   if (h2)
   {
     h2->SetPointPlacer(placer);
+    ApplyTouchHandleStyle(h2);
     h2->GetProperty()->SetColor(this->EndpointColor);
     h2->GetSelectedProperty()->SetColor(this->HighlightColor);
   }

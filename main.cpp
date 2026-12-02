@@ -1,4 +1,5 @@
 ﻿#include "vtkAngleMeasureWidget.h"
+#include "vtkHUMeasureWidget.h"
 #include "vtkLengthMeasureWidget.h"
 
 #include <QApplication>
@@ -78,17 +79,37 @@ public:
       std::cout << "[angle " << index << "] " << angleDeg << " deg" << std::endl;
     });
 
+    // HU measurement: image scalar values are HU values directly.
+    this->HUMeasure = vtkSmartPointer<vtkHUMeasureWidget>::New();
+    this->HUMeasure->SetInteractor(renderWindow->GetInteractor());
+    this->HUMeasure->SetCurrentRenderer(renderer);
+    // Set once. The widget will ask for the current viewer input whenever an
+    // image is reloaded, so no extra SetImageData() is needed elsewhere.
+    this->HUMeasure->SetImageDataProvider([this]() {
+      return this->ImageViewer->GetInput();
+    });
+    this->HUMeasure->SetHUChangedCallback(
+      [](int index, const vtkHUMeasureWidget::HUStatistics& stats) {
+        std::cout << "[HU " << index << "] mean=" << stats.Mean << " sd=" << stats.SD
+                  << " min=" << stats.Min << " max=" << stats.Max
+                  << " area=" << stats.AreaCm2 << " cm2 (" << stats.PixelCount << " px)"
+                  << std::endl;
+      });
+
     QToolBar* toolbar = this->addToolBar("Interaction Mode");
     this->NormalButton = new QPushButton("Normal Interaction", this);
     this->MeasureButton = new QPushButton("Length Measurement", this);
     this->AngleButton = new QPushButton("Angle Measurement", this);
+    this->HUButton = new QPushButton("HU Measurement", this);
     this->DeleteSelectedButton = new QPushButton("Delete Selected", this);
     this->NormalButton->setCheckable(true);
     this->MeasureButton->setCheckable(true);
     this->AngleButton->setCheckable(true);
+    this->HUButton->setCheckable(true);
     toolbar->addWidget(this->NormalButton);
     toolbar->addWidget(this->MeasureButton);
     toolbar->addWidget(this->AngleButton);
+    toolbar->addWidget(this->HUButton);
     toolbar->addSeparator();
     toolbar->addWidget(this->DeleteSelectedButton);
 
@@ -98,6 +119,8 @@ public:
       [this]() { this->SetMode(InteractionMode::Length); });
     QObject::connect(this->AngleButton, &QPushButton::clicked, this,
       [this]() { this->SetMode(InteractionMode::Angle); });
+    QObject::connect(this->HUButton, &QPushButton::clicked, this,
+      [this]() { this->SetMode(InteractionMode::HU); });
     QObject::connect(this->DeleteSelectedButton, &QPushButton::clicked, this,
       [this]() {
         bool removed = false;
@@ -108,6 +131,10 @@ public:
         if (this->AngleMeasure)
         {
           removed = this->AngleMeasure->DeleteSelectedMeasurement() || removed;
+        }
+        if (this->HUMeasure)
+        {
+          removed = this->HUMeasure->DeleteSelectedMeasurement() || removed;
         }
         if (removed)
         {
@@ -123,17 +150,20 @@ private:
   {
     Normal,
     Length,
-    Angle
+    Angle,
+    HU
   };
 
   void SetMode(InteractionMode mode)
   {
     this->Measure->SetEnabled(mode == InteractionMode::Length ? 1 : 0);
     this->AngleMeasure->SetEnabled(mode == InteractionMode::Angle ? 1 : 0);
+    this->HUMeasure->SetEnabled(mode == InteractionMode::HU ? 1 : 0);
 
     this->NormalButton->setChecked(mode == InteractionMode::Normal);
     this->MeasureButton->setChecked(mode == InteractionMode::Length);
     this->AngleButton->setChecked(mode == InteractionMode::Angle);
+    this->HUButton->setChecked(mode == InteractionMode::HU);
 
     this->ImageViewer->Render();
   }
@@ -142,10 +172,12 @@ private:
   QPushButton* NormalButton = nullptr;
   QPushButton* MeasureButton = nullptr;
   QPushButton* AngleButton = nullptr;
+  QPushButton* HUButton = nullptr;
   QPushButton* DeleteSelectedButton = nullptr;
   vtkSmartPointer<vtkImageViewer2> ImageViewer;
   vtkSmartPointer<vtkLengthMeasureWidget> Measure;
   vtkSmartPointer<vtkAngleMeasureWidget> AngleMeasure;
+  vtkSmartPointer<vtkHUMeasureWidget> HUMeasure;
 };
 } // namespace
 

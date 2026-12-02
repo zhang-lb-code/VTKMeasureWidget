@@ -12,6 +12,7 @@ find_package(Qt5 5.12 REQUIRED COMPONENTS Widgets)
 find_package(VTK 9.0 REQUIRED COMPONENTS
   CommonCore
   CommonDataModel
+  FiltersGeneral
   FiltersSources
   ImagingSources
   InteractionImage
@@ -34,6 +35,10 @@ add_executable(LengthMeasureDemo
   vtkAngleMeasureWidget.h
   vtkAngleMeasureRepresentation.cpp
   vtkAngleMeasureRepresentation.h
+  vtkHUMeasureWidget.cpp
+  vtkHUMeasureWidget.h
+  vtkHUMeasureRepresentation.cpp
+  vtkHUMeasureRepresentation.h
 )
 
 target_link_libraries(LengthMeasureDemo PRIVATE Qt5::Widgets ${VTK_LIBRARIES})

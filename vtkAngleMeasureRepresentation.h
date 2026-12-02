@@ -2,9 +2,11 @@
 #define vtkAngleMeasureRepresentation_h
 
 #include "vtkAngleRepresentation2D.h"
+#include "vtkSmartPointer.h"
 
 #include <string>
 
+class vtkTextActor;
 class vtkWindow;
 class vtkViewport;
 
@@ -58,6 +60,7 @@ protected:
   double HighlightColor[3];
   double EndpointColor[3];
   bool Selected = false;
+  vtkSmartPointer<vtkTextActor> LabelActor;
 
 private:
   vtkAngleMeasureRepresentation(const vtkAngleMeasureRepresentation&) = delete;

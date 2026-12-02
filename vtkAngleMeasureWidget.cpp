@@ -6,6 +6,7 @@
 #include <vtkCallbackCommand.h>
 #include <vtkCamera.h>
 #include <vtkCommand.h>
+#include <vtkCursor2D.h>
 #include <vtkFocalPlanePointPlacer.h>
 #include <vtkImageActor.h>
 #include <vtkImageData.h>
@@ -31,6 +32,26 @@ vtkStandardNewMacro(vtkAngleMeasureWidget);
 
 namespace
 {
+void ApplyTouchHandleStyle(vtkPointHandleRepresentation2D* handle)
+{
+  if (!handle)
+  {
+    return;
+  }
+
+  vtkNew<vtkCursor2D> cursor;
+  cursor->AllOff();
+  cursor->AxesOn();
+  cursor->PointOn();
+  cursor->SetModelBounds(-12.0, 12.0, -12.0, 12.0, 0.0, 0.0);
+  cursor->SetRadius(1.0);
+  cursor->Update();
+  handle->SetCursorShape(cursor->GetOutput());
+  handle->SetTolerance(24);
+  handle->GetProperty()->SetLineWidth(3.0);
+  handle->GetSelectedProperty()->SetLineWidth(3.0);
+}
+
 vtkImageActor* FindImageActor(vtkRenderer* renderer)
 {
   if (!renderer)
@@ -106,7 +127,9 @@ void vtkAngleMeasureWidget::ConfigureRepresentation(vtkAngleMeasureRepresentatio
 
   rep->InstantiateHandleRepresentation();
   // UTF-8 degree sign: "°". Use escapes to avoid source-encoding issues.
-  rep->SetLabelFormat("%.1f \xC2\xB0");
+  // Angle text is rendered by vtkAngleMeasureRepresentation's own text actor.
+  // Keep the VTK arc label empty to avoid duplicate labels.
+  rep->SetLabelFormat("");
   rep->SetNormalColor(this->NormalColor[0], this->NormalColor[1], this->NormalColor[2]);
   rep->SetHighlightColor(this->HighlightColor[0], this->HighlightColor[1], this->HighlightColor[2]);
   rep->SetEndpointColor(this->EndpointColor[0], this->EndpointColor[1], this->EndpointColor[2]);
@@ -157,18 +180,21 @@ void vtkAngleMeasureWidget::ConfigureRepresentation(vtkAngleMeasureRepresentatio
   if (h1)
   {
     h1->SetPointPlacer(placer);
+    ApplyTouchHandleStyle(h1);
     h1->GetProperty()->SetColor(this->EndpointColor);
     h1->GetSelectedProperty()->SetColor(this->HighlightColor);
   }
   if (hc)
   {
     hc->SetPointPlacer(placer);
+    ApplyTouchHandleStyle(hc);
     hc->GetProperty()->SetColor(this->EndpointColor);
     hc->GetSelectedProperty()->SetColor(this->HighlightColor);
   }
   if (h2)
   {
     h2->SetPointPlacer(placer);
+    ApplyTouchHandleStyle(h2);
     h2->GetProperty()->SetColor(this->EndpointColor);
     h2->GetSelectedProperty()->SetColor(this->HighlightColor);
   }

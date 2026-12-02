@@ -63,17 +63,24 @@ vtkLengthMeasureRepresentation::vtkLengthMeasureRepresentation()
   }
 
   this->AxisProperty->SetColor(this->NormalColor);
+  this->AxisProperty->SetLineWidth(2.0);
   this->AxisActor->GetPoint1Coordinate()->SetCoordinateSystemToWorld();
   this->AxisActor->GetPoint2Coordinate()->SetCoordinateSystemToWorld();
   this->AxisActor->SetNumberOfLabels(2);
   this->AxisActor->TickVisibilityOff();
   this->AxisActor->LabelVisibilityOff();
   this->AxisActor->AdjustLabelsOff();
-  this->AxisActor->GetTitleTextProperty()->SetColor(this->EndpointColor);
-  this->AxisActor->GetTitleTextProperty()->SetBackgroundColor(this->HighlightColor);
-  this->AxisActor->GetTitleTextProperty()->SetBackgroundOpacity(1.0);
-  this->AxisActor->GetTitleTextProperty()->SetFontSize(14);
+  // Ant-like label block: yellow text on a semi-transparent dark brown box.
+  this->AxisActor->GetTitleTextProperty()->SetColor(this->HighlightColor);
+  this->AxisActor->GetTitleTextProperty()->SetBackgroundColor(0.18, 0.06, 0.03);
+  this->AxisActor->GetTitleTextProperty()->SetBackgroundOpacity(0.85);
+  this->AxisActor->GetTitleTextProperty()->SetFontSize(12);
   this->AxisActor->GetTitleTextProperty()->SetBold(1);
+  this->AxisActor->GetTitleTextProperty()->SetFontFamilyToCourier();
+  this->AxisActor->GetTitleTextProperty()->SetShadow(0);
+  // vtkAxisActor2D ignores TitleTextProperty::FontSize unless this is enabled.
+  // Without it length labels render much larger than angle/HU labels.
+  this->AxisActor->UseFontSizeFromPropertyOn();
   this->AxisActor->SetTitlePosition(1.0); // label near point B (end)
 }
 
@@ -119,7 +126,10 @@ void vtkLengthMeasureRepresentation::SetHighlightColor(double r, double g, doubl
   this->HighlightColor[0] = r;
   this->HighlightColor[1] = g;
   this->HighlightColor[2] = b;
-  this->AxisActor->GetTitleTextProperty()->SetBackgroundColor(this->HighlightColor);
+  // Keep the label style consistent with angle/HU labels.
+  this->AxisActor->GetTitleTextProperty()->SetColor(this->HighlightColor);
+  this->AxisActor->GetTitleTextProperty()->SetBackgroundColor(0.18, 0.06, 0.03);
+  this->AxisActor->GetTitleTextProperty()->SetBackgroundOpacity(0.85);
   vtkPointHandleRepresentation2D* h1 =
     vtkPointHandleRepresentation2D::SafeDownCast(this->GetPoint1Representation());
   vtkPointHandleRepresentation2D* h2 =
@@ -140,7 +150,7 @@ void vtkLengthMeasureRepresentation::SetEndpointColor(double r, double g, double
   this->EndpointColor[0] = r;
   this->EndpointColor[1] = g;
   this->EndpointColor[2] = b;
-  this->AxisActor->GetTitleTextProperty()->SetColor(this->EndpointColor);
+  // Endpoint color is only for handles/crosses; do not recolor the label red.
   vtkPointHandleRepresentation2D* h1 =
     vtkPointHandleRepresentation2D::SafeDownCast(this->GetPoint1Representation());
   vtkPointHandleRepresentation2D* h2 =
@@ -250,7 +260,8 @@ int vtkLengthMeasureRepresentation::ComputeInteractionState(int X, int Y, int mo
   this->GetPoint2DisplayPosition(p2);
   const double d2 = DistancePointToSegment2(
     static_cast<double>(X), static_cast<double>(Y), p1[0], p1[1], p2[0], p2[1]);
-  if (d2 <= 36.0)
+  // 20 px tolerance for touch interaction.
+  if (d2 <= 400.0)
   {
     this->InteractionState = NearLine;
     return NearLine;

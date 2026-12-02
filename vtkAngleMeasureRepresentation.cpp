@@ -6,12 +6,14 @@
 #include <vtkPointHandleRepresentation2D.h>
 #include <vtkRenderer.h>
 #include <vtkProperty2D.h>
+#include <vtkTextActor.h>
 #include <vtkTextProperty.h>
 #include <vtkViewport.h>
 #include <vtkWindow.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 vtkStandardNewMacro(vtkAngleMeasureRepresentation);
 
@@ -49,11 +51,11 @@ vtkAngleMeasureRepresentation::vtkAngleMeasureRepresentation()
   this->EndpointColor[2] = 0.0;
 
   this->Ray1->GetProperty()->SetColor(this->NormalColor);
-  this->Ray1->GetProperty()->SetLineWidth(1.0);
+  this->Ray1->GetProperty()->SetLineWidth(2.0);
   this->Ray2->GetProperty()->SetColor(this->NormalColor);
-  this->Ray2->GetProperty()->SetLineWidth(1.0);
+  this->Ray2->GetProperty()->SetLineWidth(2.0);
   this->Arc->GetProperty()->SetColor(this->NormalColor);
-  this->Arc->GetProperty()->SetLineWidth(1.0);
+  this->Arc->GetProperty()->SetLineWidth(2.0);
 
   // vtkAngleRepresentation2D puts arrows on Ray1/Ray2 by default. Medical
   // angle measurements use plain rays with only endpoint cross handles.
@@ -61,12 +63,22 @@ vtkAngleMeasureRepresentation::vtkAngleMeasureRepresentation()
   this->Ray2->SetArrowPlacementToNone();
   this->Arc->SetArrowPlacementToNone();
 
-  // Ant-like angle label: small yellow text without a solid background block.
-  this->Arc->GetLabelTextProperty()->SetColor(this->HighlightColor);
-  this->Arc->GetLabelTextProperty()->SetBackgroundColor(0.0, 0.0, 0.0);
-  this->Arc->GetLabelTextProperty()->SetBackgroundOpacity(0.0);
-  this->Arc->GetLabelTextProperty()->SetFontSize(10);
-  this->Arc->GetLabelTextProperty()->SetBold(1);
+  // Arc label is replaced by an independent text actor so it can be placed
+  // outside the angle instead of on the arc.
+  this->Arc->SetLabel("");
+  this->Arc->SetLabelFormat("");
+
+  this->LabelActor = vtkSmartPointer<vtkTextActor>::New();
+  this->LabelActor->SetInput("");
+  this->LabelActor->GetTextProperty()->SetColor(this->HighlightColor);
+  this->LabelActor->GetTextProperty()->SetBackgroundColor(0.18, 0.06, 0.03);
+  this->LabelActor->GetTextProperty()->SetBackgroundOpacity(0.85);
+  this->LabelActor->GetTextProperty()->SetFontSize(12);
+  this->LabelActor->GetTextProperty()->SetBold(1);
+  this->LabelActor->GetTextProperty()->SetFontFamilyToCourier();
+  this->LabelActor->GetTextProperty()->SetShadow(0);
+  this->LabelActor->GetTextProperty()->SetJustificationToCentered();
+  this->LabelActor->GetTextProperty()->SetVerticalJustificationToCentered();
 }
 
 vtkAngleMeasureRepresentation::~vtkAngleMeasureRepresentation() = default;
@@ -124,11 +136,48 @@ void vtkAngleMeasureRepresentation::BuildRepresentation()
   if (l1 <= 5.0 || l2 <= 5.0)
   {
     this->ArcVisibility = 0;
+    this->LabelActor->SetVisibility(0);
     return;
   }
 
   this->ArcVisibility = 1;
-  this->Arc->SetLabelFormat(this->LabelFormat);
+  this->LabelActor->SetVisibility(1);
+
+  char angleText[64] = { 0 };
+  snprintf(angleText, sizeof(angleText), "%.1f\xC2\xB0", this->GetAngle());
+  this->LabelActor->SetInput(angleText);
+
+  // Place the label near the vertex but outside the angle wedge. The internal
+  // bisector points into the wedge, so use its opposite direction.
+  const double u1x = (p1[0] - c[0]) / l1;
+  const double u1y = (p1[1] - c[1]) / l1;
+  const double u2x = (p2[0] - c[0]) / l2;
+  const double u2y = (p2[1] - c[1]) / l2;
+  double bx = u1x + u2x;
+  double by = u1y + u2y;
+  const double blen = std::sqrt(bx * bx + by * by);
+  if (blen > 1e-6)
+  {
+    bx /= blen;
+    by /= blen;
+  }
+  else
+  {
+    bx = -u1y;
+    by = u1x;
+  }
+
+  const double offset = std::max(22.0, std::min(38.0, 0.18 * std::min(l1, l2)));
+  int* size = this->Renderer->GetSize();
+  const double labelHalfWidth = 34.0;
+  const double labelHalfHeight = 14.0;
+  double lx = c[0] - bx * offset;
+  double ly = c[1] - by * offset;
+  lx = std::max(labelHalfWidth + 2.0,
+    std::min(lx, static_cast<double>(size[0]) - labelHalfWidth - 2.0));
+  ly = std::max(labelHalfHeight + 2.0,
+    std::min(ly, static_cast<double>(size[1]) - labelHalfHeight - 2.0));
+  this->LabelActor->SetPosition(lx, ly);
 
   // Keep the label near the vertex, but not on top of the center handle.
   // For short rays, move it proportionally farther away.
@@ -203,9 +252,10 @@ void vtkAngleMeasureRepresentation::SetHighlightColor(double r, double g, double
   this->HighlightColor[0] = r;
   this->HighlightColor[1] = g;
   this->HighlightColor[2] = b;
-  // Label text follows the highlight color: yellow in normal state.
-  this->Arc->GetLabelTextProperty()->SetColor(this->HighlightColor);
-  this->Arc->GetLabelTextProperty()->SetBackgroundColor(this->HighlightColor);
+  // Keep the independent angle label style consistent with length/HU labels.
+  this->LabelActor->GetTextProperty()->SetColor(this->HighlightColor);
+  this->LabelActor->GetTextProperty()->SetBackgroundColor(0.18, 0.06, 0.03);
+  this->LabelActor->GetTextProperty()->SetBackgroundOpacity(0.85);
   vtkPointHandleRepresentation2D* h1 =
     vtkPointHandleRepresentation2D::SafeDownCast(this->GetPoint1Representation());
   vtkPointHandleRepresentation2D* hc =
@@ -331,7 +381,8 @@ int vtkAngleMeasureRepresentation::ComputeInteractionState(int X, int Y, int mod
 
   const double d1 = DistancePointToSegment2(
     static_cast<double>(X), static_cast<double>(Y), p1[0], p1[1], c[0], c[1]);
-  if (d1 <= 36.0)
+  // 20 px tolerance for touch interaction.
+  if (d1 <= 400.0)
   {
     this->InteractionState = NearRay1;
     return NearRay1;
@@ -339,7 +390,8 @@ int vtkAngleMeasureRepresentation::ComputeInteractionState(int X, int Y, int mod
 
   const double d2 = DistancePointToSegment2(
     static_cast<double>(X), static_cast<double>(Y), c[0], c[1], p2[0], p2[1]);
-  if (d2 <= 36.0)
+  // 20 px tolerance for touch interaction.
+  if (d2 <= 400.0)
   {
     this->InteractionState = NearRay2;
     return NearRay2;
@@ -403,6 +455,10 @@ int vtkAngleMeasureRepresentation::RenderOverlay(vtkViewport* viewport)
   {
     count += h2->RenderOverlay(viewport);
   }
+
+  // vtkTextActor prepares its layout in RenderOpaqueGeometry.
+  this->LabelActor->RenderOpaqueGeometry(viewport);
+  count += this->LabelActor->RenderOverlay(viewport);
   return count;
 }
 
@@ -427,6 +483,7 @@ void vtkAngleMeasureRepresentation::ReleaseGraphicsResources(vtkWindow* w)
   {
     h2->ReleaseGraphicsResources(w);
   }
+  this->LabelActor->ReleaseGraphicsResources(w);
 }
 
 void vtkAngleMeasureRepresentation::PrintSelf(ostream& os, vtkIndent indent)
