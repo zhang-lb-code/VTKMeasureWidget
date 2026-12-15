@@ -38,13 +38,14 @@ void ApplyTouchHandleStyle(vtkPointHandleRepresentation2D* handle)
     return;
   }
 
-  // Larger visible cross and larger pick tolerance for touch screens.
+  // Moderate visible cross for touch screens; keep the pick tolerance larger
+  // than the glyph so it stays easy to press.
   vtkNew<vtkCursor2D> cursor;
   cursor->AllOff();
   cursor->AxesOn();
   cursor->PointOn();
-  cursor->SetModelBounds(-12.0, 12.0, -12.0, 12.0, 0.0, 0.0);
-  cursor->SetRadius(1.0);
+  cursor->SetModelBounds(-9.0, 9.0, -9.0, 9.0, 0.0, 0.0);
+  cursor->SetRadius(0.75);
   cursor->Update();
   handle->SetCursorShape(cursor->GetOutput());
   handle->SetTolerance(24);

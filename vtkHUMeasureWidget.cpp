@@ -40,12 +40,13 @@ void ApplyTouchHandleStyle(vtkPointHandleRepresentation2D* handle)
     return;
   }
 
+  // Same touch handle style as length/angle widgets.
   vtkNew<vtkCursor2D> cursor;
   cursor->AllOff();
   cursor->AxesOn();
   cursor->PointOn();
-  cursor->SetModelBounds(-12.0, 12.0, -12.0, 12.0, 0.0, 0.0);
-  cursor->SetRadius(1.0);
+  cursor->SetModelBounds(-9.0, 9.0, -9.0, 9.0, 0.0, 0.0);
+  cursor->SetRadius(0.75);
   cursor->Update();
   handle->SetCursorShape(cursor->GetOutput());
   handle->SetTolerance(24);

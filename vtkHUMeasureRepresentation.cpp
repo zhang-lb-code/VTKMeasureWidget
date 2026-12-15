@@ -19,6 +19,9 @@ vtkStandardNewMacro(vtkHUMeasureRepresentation);
 
 namespace
 {
+const double CornerPickRadius = 18.0;
+const double MoveMarginPixels = 12.0;
+
 double DistancePointToPoint2(double px, double py, double ax, double ay)
 {
   const double dx = px - ax;
@@ -250,18 +253,20 @@ void vtkHUMeasureRepresentation::BuildRepresentation()
     { lower[0], upper[1], upper[2] }
   };
 
-  vtkPointHandleRepresentation2D* handles[4] = { this->Handle1, this->Handle2, this->Handle3,
-    this->Handle4 };
-  for (int i = 0; i < 4; ++i)
-  {
-    handles[i]->SetWorldPosition(worldCorners[i]);
-    handles[i]->BuildRepresentation();
-  }
-
   const double cx = 0.5 * (minX + maxX);
   const double cy = 0.5 * (minY + maxY);
   const double rx = 0.5 * (maxX - minX);
   const double ry = 0.5 * (maxY - minY);
+
+  vtkPointHandleRepresentation2D* handles[4] = { this->Handle1, this->Handle2, this->Handle3,
+    this->Handle4 };
+  for (int i = 0; i < 4; ++i)
+  {
+    handles[i]->SetVisibility(1);
+    handles[i]->SetWorldPosition(worldCorners[i]);
+    handles[i]->BuildRepresentation();
+  }
+
   this->EllipseSource->SetCenter(cx, cy, 0.0);
   if (rx >= ry)
   {
@@ -292,16 +297,6 @@ void vtkHUMeasureRepresentation::BuildRepresentation()
 
 int vtkHUMeasureRepresentation::ComputeInteractionState(int X, int Y, int modify)
 {
-  for (int i = 0; i < 4; ++i)
-  {
-    if (DistancePointToPoint2(static_cast<double>(X), static_cast<double>(Y),
-          this->DisplayCorners[i][0], this->DisplayCorners[i][1]) <= 576.0)
-    {
-      this->InteractionState = NearP1 + i;
-      return this->InteractionState;
-    }
-  }
-
   const double minX = this->DisplayCorners[0][0];
   const double maxX = this->DisplayCorners[2][0];
   const double minY = this->DisplayCorners[0][1];
@@ -310,8 +305,36 @@ int vtkHUMeasureRepresentation::ComputeInteractionState(int X, int Y, int modify
   const double cy = 0.5 * (minY + maxY);
   const double rx = std::max(1.0, 0.5 * (maxX - minX));
   const double ry = std::max(1.0, 0.5 * (maxY - minY));
-  const double px = (static_cast<double>(X) - cx) / rx;
-  const double py = (static_cast<double>(Y) - cy) / ry;
+
+  // Inside the ellipse always means "move the whole ROI". This must be
+  // checked before corner picking; otherwise a small ROI is fully covered by
+  // the corner tolerances and can never be moved.
+  double px = (static_cast<double>(X) - cx) / rx;
+  double py = (static_cast<double>(Y) - cy) / ry;
+  if (px * px + py * py <= 1.0)
+  {
+    this->InteractionState = NearROI;
+    return NearROI;
+  }
+
+  // Four corner handles are always visible. Corner resize wins only near the
+  // bounding-box corners and outside the ellipse interior.
+  const double cornerTolerance2 = CornerPickRadius * CornerPickRadius;
+  for (int i = 0; i < 4; ++i)
+  {
+    if (DistancePointToPoint2(static_cast<double>(X), static_cast<double>(Y),
+          this->DisplayCorners[i][0], this->DisplayCorners[i][1]) <= cornerTolerance2)
+    {
+      this->InteractionState = NearP1 + i;
+      return this->InteractionState;
+    }
+  }
+
+  // Touch margin around the ellipse: also moves the whole ROI.
+  const double testRx = rx + MoveMarginPixels;
+  const double testRy = ry + MoveMarginPixels;
+  px = (static_cast<double>(X) - cx) / testRx;
+  py = (static_cast<double>(Y) - cy) / testRy;
   if (px * px + py * py <= 1.0)
   {
     this->InteractionState = NearROI;
